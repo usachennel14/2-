@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tapori Dost – AI बॉट</title>
+<style>
+:root{--bg:#16181d;--panel:#20232a;--ink:#f3efe4;--mute:#9aa0ab;--y:#f4c20d;--bot:#2b2f38;--line:#333843;--red:#ff5b4d}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Segoe UI","Noto Sans Devanagari",system-ui,sans-serif;display:flex;flex-direction:column;max-width:760px;margin:0 auto;padding-top:env(safe-area-inset-top,0)}
+header{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:2px solid var(--y)}
+header h1{font-size:19px;margin:0;flex:1;letter-spacing:.2px}
+button{font:inherit;cursor:pointer;border:0;border-radius:10px;padding:9px 13px;background:var(--panel);color:var(--ink);border:1px solid var(--line)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--y);outline-offset:2px}
+button.on{background:var(--y);color:#111;border-color:var(--y)}
+button.rec{background:var(--red);border-color:var(--red);color:#fff}
+.chips{display:flex;gap:8px;padding:10px 14px;overflow-x:auto;border-bottom:1px solid var(--line)}
+.chips button{white-space:nowrap;font-size:14px}
+#cam{display:none;margin:10px 14px 0;position:relative}
+#cam video{width:100%;max-height:220px;object-fit:cover;border-radius:12px;background:#000}
+#log{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px}
+.m{max-width:88%;padding:10px 13px;border-radius:14px;white-space:pre-wrap;word-wrap:break-word}
+.u{align-self:flex-end;background:var(--y);color:#111;border-bottom-right-radius:4px}
+.b{align-self:flex-start;background:var(--bot);border-bottom-left-radius:4px}
+.b small{display:block;margin-top:8px;color:var(--mute);font-size:12px;line-height:1.7}
+.b small a{color:var(--y)}
+.sys{align-self:center;color:var(--mute);font-size:13px;text-align:center}
+form{display:flex;gap:8px;padding:10px 14px calc(10px + env(safe-area-inset-bottom,0));border-top:1px solid var(--line)}
+input,select{font:inherit;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:100%}
+form input{flex:1}
+dialog{background:var(--panel);color:var(--ink);border:1px solid var(--y);border-radius:14px;max-width:92vw;width:460px}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+dialog label{display:block;margin:12px 0 4px;font-size:14px;color:var(--mute)}
+dialog p{font-size:13px;color:var(--mute)}
+dialog a{color:var(--y)}
+</style>
+</head>
+<body>
+<header>
+  <h1>🛺 Tapori Dost</h1>
+  <button id="bCam" title="कैमरा">📷</button>
+  <button id="bCall" title="कॉल मोड: बोलो-सुनो">📞 Call</button>
+  <button id="bSet" title="सेटिंग">⚙️</button>
+</header>
+<div class="chips">
+  <button data-q="आज की दुनिया भर की ताज़ा ख़बरें बता: US, यूक्रेन-रूस, मिडिल ईस्ट, भारत और बाकी दुनिया। हर ख़बर अलग लाइन में, लाइन बाय लाइन।">🌍 आज की ख़बरें</button>
+  <button data-q="आज का स्टॉक मार्केट कैसा रहा? Nifty, Sensex, Dow, Nasdaq, S&P 500, Bitcoin, सोना, कच्चा तेल: कौन ऊपर गया, कौन नीचे, और क्यों? ताज़ा न्यूज़ के हिसाब से।">📈 मार्केट अपडेट</button>
+  <button data-q="ट्रेडिंग एनालिटिक्स दे: आज किन सेक्टर और शेयरों में हलचल है, किन ख़बरों से भाव हिले, और कल किन चीज़ों पर नज़र रखनी चाहिए।">📊 ट्रेडिंग एनालिटिक्स</button>
+  <button data-q="कैमरा में देख और बता क्या दिख रहा है" data-cam="1">👀 ये क्या है?</button>
+</div>
+<div id="cam"><video id="vid" autoplay playsinline muted></video></div>
+<div id="log"></div>
+<form id="f">
+  <button type="button" id="bMic" title="बोलकर पूछो">🎤</button>
+  <input id="t" placeholder="कुछ भी पूछ भाई…" autocomplete="off">
+  <button class="on" type="submit">भेज</button>
+</form>
+
+<dialog id="dlg">
+  <h3 style="margin:0 0 4px">सेटिंग</h3>
+  <p>Keys सिर्फ़ तेरे ब्राउज़र में सेव होती हैं और सीधे Google / xAI को जाती हैं।</p>
+  <label>Gemini API key (कैमरा + लाइव न्यूज़ के लिए) – <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">free key यहाँ से</a></label>
+  <input id="gk" type="password" autocomplete="off">
+  <label>Gemini model</label>
+  <input id="gm">
+  <label>Grok (xAI) API key – दोस्त वाली बातचीत के लिए (optional)</label>
+  <input id="xk" type="password" autocomplete="off">
+  <label>Grok model</label>
+  <input id="xm">
+  <label>बोलने का तरीका</label>
+  <select id="te"><option value="g">🛺 Tapori आवाज़ (Gemini, ज़्यादा असली)</option><option value="b">फ़ोन की नॉर्मल आवाज़ (कोटा नहीं खाती)</option></select>
+  <label>Tapori आवाज़ का टाइप</label>
+  <select id="tv"><option value="Fenrir">Fenrir – जोशीला भिडू</option><option value="Puck">Puck – मस्तीखोर</option><option value="Charon">Charon – भारी गहरी आवाज़</option><option value="Orus">Orus – सख़्त और सीधा</option><option value="Kore">Kore – लड़की वाली तेज़ आवाज़</option></select>
+  <label>नॉर्मल आवाज़ (बैकअप)</label>
+  <select id="vs"></select>
+  <div style="display:flex;gap:8px;margin-top:16px;justify-content:flex-end">
+    <button id="clr" type="button">चैट साफ़</button>
+    <button id="sv" class="on" type="button">सेव</button>
+  </div>
+</dialog>
+
+<script>
+const $=id=>document.getElementById(id);
+const ls={get:k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+const S={gk:ls.get('gk'),xk:ls.get('xk'),gm:ls.get('gm')||'gemini-3.5-flash-lite',xm:ls.get('xm')||'grok-3-mini',vs:ls.get('vs'),tv:ls.get('tv')||'Fenrir',te:ls.get('te')||'g'};
+let hist=[],camOn=false,stream=null,call=false,rec=null,listening=false,speaking=false,busy=false;
+
+const PERSONA=()=>`तू यूज़र का टपोरी दोस्त है, मुंबई वाली बिंदास हिंग्लिश में बात कर ("भाई", "बोले तो", "एकदम झक्कास", "लोचा", "भिडू")। छोटे, मज़ेदार जवाब दे, पर गाली मत दे।
+जब ख़बरें या मार्केट बताना हो: सिर्फ़ लाइव सर्च से मिली असली, ताज़ा जानकारी दे। हर ख़बर अलग लाइन में, लाइन बाय लाइन, साथ में कब/कहाँ की है। कुछ पक्का न पता हो तो साफ़ बोल दे, अंदाज़ा मत लगा। आँकड़े (भाव, % बदलाव) तभी दे जब सोर्स में मिले हों।
+ट्रेडिंग पर हमेशा आख़िर में एक लाइन: "ये सलाह नहीं है भाई, अपना दिमाग़ भी लगा।"
+आज की तारीख़: ${new Date().toLocaleString('en-IN',{dateStyle:'full',timeStyle:'short'})}.
+जवाब में ज़्यादा markdown/emoji मत भर, क्योंकि जवाब बोलकर भी सुनाया जाता है।`;
+
+function add(cls,text,src){
+  const d=document.createElement('div');d.className='m '+cls;
+  d.textContent=text;
+  if(src&&src.length){const s=document.createElement('small');s.append('सोर्स: ');
+    src.slice(0,6).forEach((x,i)=>{const a=document.createElement('a');a.href=x.uri;a.target='_blank';a.rel='noopener';a.textContent=x.title||new URL(x.uri).host;s.append(a,i<Math.min(src.length,6)-1?'  |  ':'')});
+    d.append(s)}
+  $('log').append(d);$('log').scrollTop=1e9;return d;
+}
+function sys(t){const d=document.createElement('div');d.className='sys';d.textContent=t;$('log').append(d);$('log').scrollTop=1e9}
+
+/* ---------- AI calls ---------- */
+async function geminiOnce(model,text,img,search){
+  const contents=hist.slice(-12).map(h=>({role:h.r,parts:[{text:h.t}]}));
+  const parts=[];
+  if(img)parts.push({inline_data:{mime_type:'image/jpeg',data:img}});
+  parts.push({text});
+  contents.push({role:'user',parts});
+  const body={systemInstruction:{parts:[{text:PERSONA()}]},contents};
+  if(search)body.tools=[{google_search:{}}];
+  const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(S.gk)}`,
+    {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const j=await r.json();
+  if(!r.ok){const er=new Error(j.error?.message||('Gemini error '+r.status));er.status=r.status;throw er}
+  const c=j.candidates?.[0];
+  const out=(c?.content?.parts||[]).map(p=>p.text||'').join('').trim();
+  const src=(c?.groundingMetadata?.groundingChunks||[]).map(g=>g.web).filter(Boolean);
+  if(!out)throw new Error('खाली जवाब आया (शायद सेफ्टी ब्लॉक)');
+  return {out,src};
+}
+const FALL=['gemini-3.5-flash-lite','gemini-3.5-flash','gemini-2.5-flash','gemini-2.0-flash'];
+async function gemini(text,img,search){
+  const list=[...new Set([S.gm,...FALL])];let last;
+  for(const m of list){
+    try{const r=await geminiOnce(m,text,img,search);if(m!==S.gm){S.gm=m;ls.set('gm',m);sys('मॉडल बदलकर '+m+' चला दिया ✅')}return r}
+    catch(e){last=e;if(![400,403,404,429,503].includes(e.status))throw e}
+  }
+  throw last;
+}
+function hindiErr(e){
+  const m=e.message||'';
+  if(e.status===429||/quota/i.test(m))return 'Google ने कोटा ख़त्म बताया (सारे मॉडल आज़मा लिए)। 1 मिनट रुक, या aistudio.google.com/apikey पर नए प्रोजेक्ट में नई key बना।';
+  if(e.status===400&&/API key/i.test(m))return 'API key गलत है। ⚙️ सेटिंग में दोबारा चेक कर।';
+  if(e.status===403)return 'Key को इजाज़त नहीं मिली। नई key बनाकर देख।';
+  if(/Failed to fetch|NetworkError/i.test(m))return 'नेट या ब्राउज़र ने रोक दिया। नेट चेक कर और दोबारा कोशिश कर।';
+  return m;
+}
+async function grok(text){
+  const messages=[{role:'system',content:PERSONA()},...hist.slice(-12).map(h=>({role:h.r==='user'?'user':'assistant',content:h.t})),{role:'user',content:text}];
+  const r=await fetch('https://api.x.ai/v1/chat/completions',{method:'POST',
+    headers:{'Content-Type':'application/json','Authorization':'Bearer '+S.xk},
+    body:JSON.stringify({model:S.xm,messages})});
+  const j=await r.json();
+  if(!r.ok)throw new Error(j.error?.message||j.error||('Grok error '+r.status));
+  return {out:j.choices[0].message.content.trim(),src:[]};
+}
+
+const NEWSRX=/news|khabar|खबर|ख़बर|समाचार|market|मार्केट|nifty|sensex|stock|share|शेयर|bitcoin|crypto|ukraine|यूक्रेन|trading|ट्रेडिंग|भाव|dow|nasdaq|gold|सोना|आज|today|latest|ताज़ा|us |अमेरिका|war|युद्ध/i;
+const CAMRX=/देख|dekh|camera|कैमरा|ye kya|ये क्या|what is this|see this|पढ़|read this|कौन सा|दिख/i;
+
+async function send(text,forceCam){
+  text=text.trim();if(!text||busy)return;
+  busy=true;add('u',text);$('t').value='';
+  const wait=add('b','…सोच रहा हूँ भाई');
+  try{
+    const wantCam=camOn&&(forceCam||CAMRX.test(text));
+    const wantSearch=NEWSRX.test(text);
+    let res;
+    if(wantCam){
+      if(!S.gk)throw new Error('कैमरा के लिए Gemini key चाहिए (⚙️ सेटिंग)');
+      res=await gemini(text,snap(),false);
+    }else if(wantSearch||!S.xk){
+      if(!S.gk)throw new Error('लाइव न्यूज़ के लिए Gemini key चाहिए (⚙️ सेटिंग)');
+      res=await gemini(text,null,wantSearch);
+    }else{
+      try{res=await grok(text)}
+      catch(e){if(!S.gk)throw e;sys('Grok नहीं चला ('+e.message+'), Gemini से काम चला रहा हूँ');res=await gemini(text,null,false)}
+    }
+    hist.push({r:'user',t:text},{r:'model',t:res.out});
+    wait.remove();add('b',res.out,res.src);
+    say(res.out);
+  }catch(e){wait.remove();add('b','❌ '+hindiErr(e));if(call)stopCall()}
+  busy=false;
+}
+
+/* ---------- camera ---------- */
+function snap(){
+  const v=$('vid'),c=document.createElement('canvas');
+  const k=Math.min(1,768/Math.max(v.videoWidth,v.videoHeight));
+  c.width=v.videoWidth*k;c.height=v.videoHeight*k;
+  c.getContext('2d').drawImage(v,0,0,c.width,c.height);
+  return c.toDataURL('image/jpeg',.8).split(',')[1];
+}
+async function toggleCam(){
+  if(camOn){stream.getTracks().forEach(t=>t.stop());camOn=false;$('cam').style.display='none';$('bCam').classList.remove('on');return}
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:false});
+    $('vid').srcObject=stream;camOn=true;$('cam').style.display='block';$('bCam').classList.add('on');
+    sys('कैमरा चालू। "ये क्या है?" दबा या बोल "देख ये क्या है"');
+  }catch(e){sys('कैमरा नहीं खुला: '+e.message+' (permission दे, और फ़ाइल को https या localhost से खोल)')}
+}
+
+/* ---------- voice ---------- */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+function startRec(){
+  if(!SR){sys('इस ब्राउज़र में voice input नहीं है। Chrome या Edge यूज़ कर।');return}
+  if(listening||speaking)return;
+  rec=new SR();rec.lang='hi-IN';rec.interimResults=false;
+  rec.onstart=()=>{listening=true;$('bMic').classList.add('rec')};
+  rec.onend=()=>{listening=false;$('bMic').classList.remove('rec')};
+  rec.onerror=e=>{if(e.error!=='no-speech'&&e.error!=='aborted'){sys('Mic error: '+e.error);if(call)stopCall()}};
+  rec.onresult=e=>{send(e.results[0][0].transcript)};
+  rec.onend=()=>{listening=false;$('bMic').classList.remove('rec');if(call&&!busy&&!speaking)setTimeout(startRec,400)};
+  try{rec.start()}catch(e){}
+}
+function clean(t){return t.replace(/[*_#`>~]/g,'').replace(/https?:\/\/\S+/g,'').replace(/\s*\n+\s*/g,'। ')}
+let ac=null,curSrc=null;
+function stopAudio(){if(curSrc){try{curSrc.onended=null;curSrc.stop()}catch(e){}curSrc=null}if('speechSynthesis' in window)speechSynthesis.cancel()}
+function endSpeak(){speaking=false;if(call)setTimeout(startRec,300)}
+async function geminiTTS(t){
+  const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${encodeURIComponent(S.gk)}`,
+   {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+    contents:[{parts:[{text:'Say this like a cheeky, rough Mumbai tapori street friend, fast and casual, with attitude, in Hindi: '+t}]}],
+    generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:S.tv}}}}})});
+  const j=await r.json();if(!r.ok)throw new Error(j.error?.message||r.status);
+  const part=j.candidates?.[0]?.content?.parts?.find(p=>p.inlineData);if(!part)throw new Error('no audio');
+  const bin=atob(part.inlineData.data),n=bin.length>>1,f=new Float32Array(n);
+  for(let k=0;k<n;k++){let v=bin.charCodeAt(2*k)|(bin.charCodeAt(2*k+1)<<8);if(v>32767)v-=65536;f[k]=v/32768}
+  ac=ac||new (window.AudioContext||window.webkitAudioContext)();await ac.resume();
+  const b=ac.createBuffer(1,n,24000);b.copyToChannel(f,0);
+  const src=ac.createBufferSource();src.buffer=b;src.connect(ac.destination);
+  speaking=true;if(rec&&listening)rec.abort();
+  src.onended=()=>{curSrc=null;endSpeak()};curSrc=src;src.start();
+}
+function browserSay(t){
+  if(!('speechSynthesis' in window)){endSpeak();return}
+  const u=new SpeechSynthesisUtterance(t);u.lang='hi-IN';u.pitch=.7;u.rate=1.18;
+  const v=speechSynthesis.getVoices().find(x=>x.name===S.vs);if(v){u.voice=v;u.lang=v.lang}
+  u.onstart=()=>{speaking=true;if(rec&&listening)rec.abort()};
+  u.onend=u.onerror=endSpeak;
+  speechSynthesis.speak(u);
+}
+async function say(t){
+  stopAudio();t=clean(t);
+  if(S.te==='g'&&S.gk){
+    try{await geminiTTS(t.slice(0,700));return}
+    catch(e){sys('Tapori आवाज़ नहीं चली ('+(e.message||'').slice(0,60)+'), नॉर्मल आवाज़ से बोल रहा हूँ')}
+  }
+  browserSay(t);
+}
+function stopCall(){call=false;stopAudio();$('bCall').classList.remove('on');speechSynthesis.cancel();speaking=false;if(rec)try{rec.abort()}catch(e){}}
+$('bCall').onclick=()=>{
+  if(call){stopCall();return}
+  call=true;$('bCall').classList.add('on');sys('कॉल चालू – बोल भाई, मैं सुन रहा हूँ');startRec();
+};
+$('bMic').onclick=()=>{if(listening&&rec)rec.stop();else startRec()};
+$('bCam').onclick=toggleCam;
+$('f').onsubmit=e=>{e.preventDefault();send($('t').value)};
+document.querySelectorAll('.chips button').forEach(b=>b.onclick=()=>send(b.dataset.q,!!b.dataset.cam));
+
+/* ---------- settings ---------- */
+function fillVoices(){
+  const sel=$('vs');const vs=speechSynthesis.getVoices();
+  sel.innerHTML='<option value="">Auto (हिंदी)</option>'+vs.filter(v=>/hi|en-IN/i.test(v.lang)).map(v=>`<option ${v.name===S.vs?'selected':''}>${v.name}</option>`).join('');
+}
+if('speechSynthesis' in window){speechSynthesis.onvoiceschanged=fillVoices;fillVoices()}
+$('bSet').onclick=()=>{$('gk').value=S.gk;$('xk').value=S.xk;$('gm').value=S.gm;$('xm').value=S.xm;fillVoices();$('te').value=S.te;$('tv').value=S.tv;$('dlg').showModal()};
+$('sv').onclick=()=>{
+  S.gk=$('gk').value.trim();S.xk=$('xk').value.trim();S.gm=$('gm').value.trim()||'gemini-3.5-flash-lite';S.xm=$('xm').value.trim()||'grok-3-mini';S.vs=$('vs').value;S.te=$('te').value;S.tv=$('tv').value;
+  Object.keys(S).forEach(k=>ls.set(k,S[k]));$('dlg').close();sys('सेव हो गया ✅');
+};
+$('clr').onclick=()=>{hist=[];$('log').innerHTML='';$('dlg').close()};
+
+add('b','क्या हाल है भिडू! 🛺 मैं तेरा टपोरी दोस्त। ऊपर वाले बटन से आज की ख़बरें, मार्केट अपडेट या कैमरा चालू कर, या 📞 Call दबाकर सीधा बोल। पहले ⚙️ में अपनी API key डाल दे।');
+if(!S.gk&&!S.xk)$('bSet').click();
+</script>
+</body>
+</html>
